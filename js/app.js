@@ -9,6 +9,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
 };
 
 const SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+// XSS Prevention: HTML escape utility
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
         let chordLibrary = {};
         let songsList = [];
         let currentSong = null;
@@ -44,7 +54,7 @@ const SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         function renderChordPills() {
           const container = document.getElementById('chord-pills');
           container.innerHTML = Object.keys(chordLibrary).map(c => `
-            <button onclick="displayChordDiagram('${c}')" class="px-2 py-0.5 rounded-md text-mistral-ink font-bold bg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep font-mono font-bold text-xs transition">
+            <button data-vibe-onclick="displayChordDiagram|t:${c} class="px-2 py-0.5 rounded-md text-mistral-ink font-bold bg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep font-mono font-bold text-xs transition">
               ${c}
             </button>
           `).join('');
@@ -123,7 +133,7 @@ const SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
           // [Am] kalıplarını bul ve transpoze et
           const parsed = rawLyrics.replace(/\[([A-G][b#]?[m7]?)\]/g, (match, chord) => {
             const transposed = transposeChord(chord, transposeSteps);
-            return `<span onclick="displayChordDiagram('${transposed}')" class="px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer hover:bg-mistral-orange hover:text-white transition shadow-2xs">${transposed}</span>`;
+            return `<span data-vibe-onclick="displayChordDiagram|t:${transposed} class="px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer hover:bg-mistral-orange hover:text-white transition shadow-2xs">${transposed}</span>`;
           });
 
           sheet.innerHTML = parsed;
@@ -151,3 +161,4 @@ const SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         }
 
         document.addEventListener('DOMContentLoaded', initChordStudio);
+window.displayChordDiagram = displayChordDiagram;
