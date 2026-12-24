@@ -26,10 +26,66 @@ function escapeHtml(str) {
         let isScrolling = false;
         let scrollTimer = null;
 
+function isAkorStandalone() {
+  if (typeof window !== 'undefined' && window.__VIBE_STANDALONE__ === true) return true;
+  if (typeof window !== 'undefined' && window.VibeRuntime && window.VibeRuntime.isStandalone === true) return true;
+  try {
+    const h = (window.location && window.location.hostname) || '';
+    const p = (window.location && window.location.protocol) || '';
+    return p === 'file:' || h.endsWith('.github.io');
+  } catch (_) { return false; }
+}
+
+const LOCAL_CHORD_DIAGRAMS = {
+  'C': { fingers: ['x', '3', '2', '0', '1', '0'], bar: null, title: 'Do Majör (C)' },
+  'D': { fingers: ['x', 'x', '0', '2', '3', '2'], bar: null, title: 'Re Majör (D)' },
+  'E': { fingers: ['0', '2', '2', '1', '0', '0'], bar: null, title: 'Mi Majör (E)' },
+  'F': { fingers: ['1', '3', '3', '2', '1', '1'], bar: 1, title: 'Fa Majör (F)' },
+  'G': { fingers: ['3', '2', '0', '0', '0', '3'], bar: null, title: 'Sol Majör (G)' },
+  'A': { fingers: ['x', '0', '2', '2', '2', '0'], bar: null, title: 'La Majör (A)' },
+  'B': { fingers: ['x', '2', '4', '4', '4', '2'], bar: 2, title: 'Si Majör (B)' },
+  'Am': { fingers: ['x', '0', '2', '2', '1', '0'], bar: null, title: 'La Minör (Am)' },
+  'Em': { fingers: ['0', '2', '2', '0', '0', '0'], bar: null, title: 'Mi Minör (Em)' },
+  'Dm': { fingers: ['x', 'x', '0', '2', '3', '1'], bar: null, title: 'Re Minör (Dm)' },
+  'B7': { fingers: ['x', '2', '1', '2', '0', '2'], bar: null, title: 'Si Yedili (B7)' }
+};
+
+const LOCAL_POPULAR_SONGS = [
+  {
+    id: 'sng_akdeniz',
+    title: 'Akdeniz Akşamları',
+    artist: 'Haluk Levent',
+    key: 'Am',
+    chords: ['Am', 'Dm', 'E', 'Am'],
+    lyrics: '[Am] Akdeniz akşamları bir [Dm] başka oluyor\n[E] Hele bir de aylardan [Am] temmuz ise bir başka\n[Am] Sahilde oturmuş bir [Dm] şarkı söylüyor\n[E] Dalgalar bana eşlik [Am] ediyor'
+  },
+  {
+    id: 'sng_hotel',
+    title: 'Hotel California',
+    artist: 'Eagles',
+    key: 'Bm',
+    chords: ['Am', 'E', 'G', 'D', 'F', 'C', 'Dm'],
+    lyrics: '[Am] On a dark desert highway, [E] cool wind in my hair\n[G] Warm smell of colitas, [D] rising up through the air\n[F] Up ahead in the distance, [C] I saw a shimmering light\n[Dm] My head grew heavy and my sight grew dim, [E] I had to stop for the night'
+  },
+  {
+    id: 'sng_unutamadim',
+    title: 'Unutamadım',
+    artist: 'Barış Manço',
+    key: 'Em',
+    chords: ['Em', 'Am', 'D', 'G', 'C', 'B7'],
+    lyrics: '[Em] Dün yine yapayalnız dolaştım [Am] yollarda\n[D] Yağmurlarda ıslanan bomboş [G] sokaklarda\n[C] Gözlerimde yaşlarla yürüdüm [Am] ağlayarak\n[B7] Seni andım bu gece yine [Em] unutamadım'
+  }
+];
+
         async function initChordStudio() {
           try {
-            const res = await fetch('/api/chords/library');
-            const data = await res.json();
+            let data;
+            if (isAkorStandalone()) {
+              data = { success: true, diagrams: LOCAL_CHORD_DIAGRAMS, songs: LOCAL_POPULAR_SONGS };
+            } else {
+              const res = await fetch('/api/chords/library');
+              data = await res.json();
+            }
             if (!data.success) throw new Error('Akor kütüphanesi yüklenemedi');
 
             chordLibrary = data.diagrams || {};
@@ -37,7 +93,7 @@ function escapeHtml(str) {
 
             // Şarkı Seçiciyi Doldur
             const sel = document.getElementById('select-song');
-            sel.innerHTML = songsList.map(s => `<option value="${s.id}">${s.title} - ${s.artist}</option>`).join('');
+            window.vibeSetHTML(sel, songsList.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.title)} - ${escapeHtml(s.artist)}</option>`).join(''));
 
             // Akor haplarını oluştur
             renderChordPills();
@@ -47,17 +103,17 @@ function escapeHtml(str) {
               loadSong(songsList[0]);
             }
           } catch(err) {
-            alert('Akor verileri alınamadı: ' + err.message);
+            (window.showToast ? window.showToast('Akor verileri alınamadı: ' + err.message) : console.warn('Akor verileri alınamadı: ' + err.message));
           }
         }
 
         function renderChordPills() {
           const container = document.getElementById('chord-pills');
-          container.innerHTML = Object.keys(chordLibrary).map(c => `
-            <button data-vibe-onclick="displayChordDiagram|t:${c} class="px-2 py-0.5 rounded-md text-mistral-ink font-bold bg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep font-mono font-bold text-xs transition">
-              ${c}
+          window.vibeSetHTML(container, Object.keys(chordLibrary).map(c => `
+            <button data-vibe-onclick="displayChordDiagram|${window.vibeEncodeToken(c)}" class="px-2 py-0.5 rounded-md text-mistral-ink font-bold bg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep font-mono font-bold text-xs transition">
+              ${escapeHtml(c)}
             </button>
-          `).join('');
+          `).join(''));
         }
 
         function displayChordDiagram(chord) {
@@ -73,12 +129,12 @@ function escapeHtml(str) {
             html += `
               <div class="flex items-center justify-between gap-4 py-0.5 border-b border-mistral-hairline/60">
                 <span class="text-mistral-stone">${stringName}:</span>
-                <strong class="px-2 py-0.5 rounded bg-white border border-mistral-hairline text-mistral-orange font-bold">${f}</strong>
+                <strong class="px-2 py-0.5 rounded bg-white border border-mistral-hairline text-mistral-orange font-bold">${escapeHtml(f)}</strong>
               </div>
             `;
           });
           html += '</div>';
-          box.innerHTML = html;
+          window.vibeSetHTML(box, html);
         }
 
         function loadSong(song) {
@@ -133,10 +189,10 @@ function escapeHtml(str) {
           // [Am] kalıplarını bul ve transpoze et
           const parsed = rawLyrics.replace(/\[([A-G][b#]?[m7]?)\]/g, (match, chord) => {
             const transposed = transposeChord(chord, transposeSteps);
-            return `<span data-vibe-onclick="displayChordDiagram|t:${transposed} class="px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer hover:bg-mistral-orange hover:text-white transition shadow-2xs">${transposed}</span>`;
+            return `<span data-vibe-onclick="displayChordDiagram|${window.vibeEncodeToken(transposed)}" class="px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer hover:bg-mistral-orange hover:text-white transition shadow-2xs">${escapeHtml(transposed)}</span>`;
           });
 
-          sheet.innerHTML = parsed;
+          window.vibeSetHTML(sheet, parsed);
         }
 
         function toggleAutoScroll() {
@@ -146,14 +202,14 @@ function escapeHtml(str) {
           const btn = document.getElementById('btn-autoscroll');
 
           if (isScrolling) {
-            icon.innerText = '';
+            icon.innerText = '⏸';
             text.innerText = 'Kaydırmayı Durdur';
             btn.className = 'w-full py-2.5 px-3 rounded-lg bg-mistral-orange text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-xs';
             scrollTimer = setInterval(() => {
               window.scrollBy({ top: 1, behavior: 'auto' });
             }, 45);
           } else {
-            icon.innerText = '';
+            icon.innerText = '▶';
             text.innerText = 'Kaydırmayı Başlat';
             btn.className = 'w-full py-2.5 px-3 rounded-lg text-mistral-ink font-bold bg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-xs';
             if (scrollTimer) clearInterval(scrollTimer);
